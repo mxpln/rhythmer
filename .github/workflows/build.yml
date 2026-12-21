@@ -29,7 +29,9 @@ jobs:
         mkdir -p rhythmer/web
         cp www/editor/fukiai.ttf www/editor/FUKIAI-LICENSE.txt rhythmer/web/
         echo '312bc6abd697ba7783e3ce36250b819659998b0a778bcab259941856472be37a  rhythmer/web/fukiai.ttf' | sha256sum -c -
-        RHYTHMER_BUILD_DIR="$PWD/build/firmware" sh build.sh
+        # USB MIDI Host left out (RHYTHMER_USB_HOST=0): with it, the app overflows the XIP region by 3912 B with
+        # fm1-build's toolchain (jieli-linux-toolchains-20260730.1). USB device MIDI, audio and the editor stay.
+        RHYTHMER_USB_HOST=0 RHYTHMER_BUILD_DIR="$PWD/build/firmware" sh build.sh
         mkdir -p build/out
         cp build/firmware/felucca.fwsc "build/out/RHYTHMER-dev-${GITHUB_SHA::7}.fwsc"
       packages: build/out/*.fwsc
