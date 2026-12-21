@@ -16,7 +16,8 @@ jobs:
   build:
     uses: zvenson/fm1-build/.github/workflows/build.yml@v2
     permissions:
-      contents: read           # the checkout; no release is made
+      contents: write          # GitHub checks every called job's permissions at startup, fm1-build's release job
+                               # (contents: write) included; it is skipped here: no tag ever starts this workflow
       id-token: write          # fm1-build's attest job: the attestation's signing identity
       attestations: write
     with:
