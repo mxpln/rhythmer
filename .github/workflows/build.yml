@@ -28,6 +28,11 @@ jobs:
           python-version: '3.12'
       - name: Python packages (UI font, icons and tables are generated at build time)
         run: pip install Pillow fonttools numpy
+      - name: Fukiai icon font (tools/gen_aa_icons.py reads rhythmer/web/fukiai.ttf; this tree keeps it in www/editor/)
+        run: |
+          mkdir -p rhythmer/web
+          cp www/editor/fukiai.ttf www/editor/FUKIAI-LICENSE.txt rhythmer/web/
+          echo '312bc6abd697ba7783e3ce36250b819659998b0a778bcab259941856472be37a  rhythmer/web/fukiai.ttf' | sha256sum -c -
       - name: JieLi toolchain and AC79 SDK
         run: |
           sh rhythmer/tools/get_toolchain.sh "$HOME/.jieli"
