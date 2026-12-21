@@ -1,68 +1,34 @@
-# Rhythmer: the FM-1 firmware package built from rhythmer/ on Linux x86-64, where JieLi's toolchain runs natively
-# (rhythmer/BUILDING.md). A push that touches the firmware builds it and uploads the package as an artifact; a pushed
-# v* tag (e.g. v0.1.2-dev1) makes a release build (sh build.sh --release 0.1.2-dev1) and publishes it to that tag's
-# release.
+# Rhythmer: the FM-1 firmware package built from rhythmer/ by the FM-1 community's shared workflow
+# (zvenson/fm1-build, https://github.com/zvenson/fm1-build): JieLi's toolchain, the AC79 SDK and Pillow pinned and
+# checked, the package attested (actions/attest-build-provenance). No release: this workflow is never started by a
+# tag, so fm1-build's release job (tags only) is skipped. The package is the run's "packages" artifact.
 name: Build Rhythmer firmware
 on:
   push:
     branches: ['**']
-    tags: ['v*']
     paths:
       - 'rhythmer/**'
       - 'assets/**'
       - 'build.sh'
       - '.github/workflows/build.yml'
   workflow_dispatch:
-permissions:
-  contents: write
-concurrency:
-  group: rhythmer-build-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   build:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Python packages (UI font, icons and tables are generated at build time)
-        run: pip install Pillow fonttools numpy
-      - name: Fukiai icon font (tools/gen_aa_icons.py reads rhythmer/web/fukiai.ttf; this tree keeps it in www/editor/)
-        run: |
-          mkdir -p rhythmer/web
-          cp www/editor/fukiai.ttf www/editor/FUKIAI-LICENSE.txt rhythmer/web/
-          echo '312bc6abd697ba7783e3ce36250b819659998b0a778bcab259941856472be37a  rhythmer/web/fukiai.ttf' | sha256sum -c -
-      - name: JieLi toolchain and AC79 SDK
-        run: |
-          sh rhythmer/tools/get_toolchain.sh "$HOME/.jieli"
-          git clone -q --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
-              https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$HOME/fw-AC79_AIoT_SDK"
-      - name: Build
-        run: |
-          export JIELI_TOOLCHAIN="$HOME/.jieli/toolchain" AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
-          export RHYTHMER_BUILD_DIR="$PWD/build/firmware"
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-              V=${GITHUB_REF_NAME#v}
-              sh build.sh --release "$V"
-              cp "build/firmware/felucca-$V.fwsc" "RHYTHMER-$V.fwsc"
-          else
-              sh build.sh
-              cp build/firmware/felucca.fwsc "RHYTHMER-dev-${GITHUB_SHA::7}.fwsc"
-          fi
-          sha256sum RHYTHMER-*.fwsc | tee SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rhythmer-fwsc
-          path: |
-            RHYTHMER-*.fwsc
-            SHA256SUMS.txt
-            build/firmware/release-*/
-      - name: Publish to the tag's release
-        if: github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --prerelease \
-              --title "Rhythmer $GITHUB_REF_NAME" --notes "Rhythmer for the M-VAVE FM-1, built from rhythmer/ by GitHub Actions."
-          gh release upload "$GITHUB_REF_NAME" RHYTHMER-*.fwsc SHA256SUMS.txt LICENSE THIRD-PARTY-AUDIO.txt --clobber
+    uses: zvenson/fm1-build/.github/workflows/build.yml@v2
+    permissions:
+      contents: read           # the checkout; no release is made
+      id-token: write          # fm1-build's attest job: the attestation's signing identity
+      attestations: write
+    with:
+      # fm1-build installs Pillow only; Rhythmer's generators also need fontTools and numpy.
+      # tools/gen_aa_icons.py reads rhythmer/web/fukiai.ttf; this tree keeps the font in www/editor/ (its SHA-256
+      # as www/editor/UPSTREAM.json records it).
+      build: |
+        python3 -m pip install fonttools numpy
+        mkdir -p rhythmer/web
+        cp www/editor/fukiai.ttf www/editor/FUKIAI-LICENSE.txt rhythmer/web/
+        echo '312bc6abd697ba7783e3ce36250b819659998b0a778bcab259941856472be37a  rhythmer/web/fukiai.ttf' | sha256sum -c -
+        RHYTHMER_BUILD_DIR="$PWD/build/firmware" sh build.sh
+        mkdir -p build/out
+        cp build/firmware/felucca.fwsc "build/out/RHYTHMER-dev-${GITHUB_SHA::7}.fwsc"
+      packages: build/out/*.fwsc
