@@ -9,7 +9,12 @@
 #define HALF_WORDS (HALF_FRAMES * 2u)
 #define DAC_TICKS 544u            /* TIMER4 ticks per I2S frame (24 MHz / 44,117.6 Hz) */
 #define CPU_AVG (4096u / HALF_FRAMES)   /* halves the load meter averages: ~93 ms whatever the half */
-#define OUT_SHIFT 7               /* Q15 -> 24-bit, -6 dBFS ceiling (M0f ran clean at -18 dBFS) */
+#ifndef OUT_SHIFT
+#define OUT_SHIFT 8               /* Q15 -> 24-bit: the soft clip's top (31588) lands at -0.32 dBFS and the click's clamp
+                                   * (+-32767) just under full scale, so no word can wrap. Was 7 (-6 dBFS ceiling; M0f ran
+                                   * clean at -18 dBFS): the DAC 6 dB louder, USB audio unchanged (uac_tap takes Q15
+                                   * before this). -DOUT_SHIFT=7 builds the old level */
+#endif
 
 static int32_t abuf[2u * HALF_WORDS] __attribute__((section(".lowbuf"), aligned(4)));
 
